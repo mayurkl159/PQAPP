@@ -1,0 +1,1617 @@
+maude tool: 'maude'
+ checking version: 3.5.1. OK.
+ checking installation: OK.
+[Theory IoV_Handshake_Scoped] Theory loaded
+[Theory IoV_Handshake_Scoped] Theory translated
+[Theory IoV_Handshake_Scoped] Derivation checks started
+[Theory IoV_Handshake_Scoped] Derivation checks ended
+[Theory IoV_Handshake_Scoped] Theory closed
+[Saturating Sources] Step 1 (Max 5)
+[Saturating Sources] Done
+theory IoV_Handshake_Scoped
+
+begin
+
+// Function signature and definition of the equational theory E
+
+builtins: diffie-hellman
+functions: ct/2, dec/2, ek/1, fst/1, h/1, kdf/3, mac/2, pair/2, pk/1,
+           sign/2, snd/1, true/0, verify/3
+equations:
+    dec(ct(r, ek(d)), d) = r,
+    fst(<x.1, x.2>) = x.1,
+    snd(<x.1, x.2>) = x.2,
+    verify(sign(x.1, x.2), x.1, pk(x.2)) = true
+
+restriction Equality:
+  "∀ x y #i. (Eq( x, y ) @ #i) ⇒ (x = y)"
+  // safety formula
+
+  /*
+  expanded formula:
+  "∀ x y #i. (Eq( x, y ) @ #i) ⇒ (x = y)"
+  */
+
+rule (modulo E) Setup:
+   [ Fr( ~sv ), Fr( ~sr ) ]
+  --[ Setup( ) ]->
+   [ !Keys( ~sv, ~sr ), Out( <pk(~sv), pk(~sr)> ) ]
+
+  /* has exactly the trivial AC variant */
+
+restriction SingleSetup:
+  "∀ #i #j. ((Setup( ) @ #i) ∧ (Setup( ) @ #j)) ⇒ (#i = #j)"
+  // safety formula
+
+  /*
+  expanded formula:
+  "∀ #i #j. ((Setup( ) @ #i) ∧ (Setup( ) @ #j)) ⇒ (#i = #j)"
+  */
+
+rule (modulo E) VOffer:
+   [ !Keys( sv, sr ), Fr( ~nv ), Fr( ~x ) ]
+  -->
+   [ V0( sv, sr, ~nv, ~x ), Out( <~nv, 'g'^~x, pk(sv), 'suite'> ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) RResponse:
+   [
+   !Keys( sv, sr ), In( <nv, xv, pk(sv), 'suite'> ), Fr( ~sid ), Fr( ~nr ),
+   Fr( ~y ), Fr( ~d )
+   ]
+  -->
+   [
+   R0( sv, sr, nv, xv, ~sid, ~nr, ~y, ~d ),
+   Out( <nv, ~sid, ~nr, 'g'^~y, ek(~d), pk(sr), 'suite'> )
+   ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) VCiphertext:
+   [
+   V0( sv, sr, nv, x ), In( <nv, sid, nr, xr, e, pk(sr), 'suite'> ),
+   Fr( ~r )
+   ]
+  -->
+   [
+   V1( sv, sr, sid,
+       <nv, 'g'^x, pk(sv), sid, nr, xr, e, pk(sr), 'suite', ct(~r, e)>, xr^x, ~r
+   ),
+   Out( <sid, ct(~r, e)> )
+   ]
+
+  /*
+  rule (modulo AC) VCiphertext:
+     [
+     V0( sv, sr, nv, x ), In( <nv, sid, nr, xr, e, pk(sr), 'suite'> ),
+     Fr( ~r )
+     ]
+    -->
+     [
+     V1( sv, sr, sid,
+         <nv, z, pk(sv), sid, nr, xr, e, pk(sr), 'suite', ct(~r, e)>, z.1, ~r
+     ),
+     Out( <sid, ct(~r, e)> )
+     ]
+    variants (modulo AC)
+     1. x     = x.14
+        xr    = xr.15
+        z     = 'g'^x.14
+        z.1   = xr.15^x.14
+    
+     2. x     = x.14
+        xr    = DH_neutral
+        z     = 'g'^x.14
+        z.1   = DH_neutral
+    
+     3. x     = x.15
+        xr    = z.19^inv(x.15)
+        z     = 'g'^x.15
+        z.1   = z.19
+    
+     4. x     = x.16
+        xr    = x.21^x.22
+        z     = 'g'^x.16
+        z.1   = x.21^(x.16*x.22)
+    
+     5. x     = x.16
+        xr    = x.22^inv((x.16*x.23))
+        z     = 'g'^x.16
+        z.1   = x.22^inv(x.23)
+    
+     6. x     = x.16
+        xr    = x.22^(x.23*inv(x.16))
+        z     = 'g'^x.16
+        z.1   = x.22^x.23
+    
+     7. x     = x.17
+        xr    = x.23^(x.24*inv((x.17*x.25)))
+        z     = 'g'^x.17
+        z.1   = x.23^(x.24*inv(x.25))
+    
+     8. x     = inv(x.16)
+        xr    = z.15^x.16
+        z     = 'g'^inv(x.16)
+        z.1   = z.15
+    
+     9. x     = inv(x.16)
+        xr    = x.17^inv(x.18)
+        z     = 'g'^inv(x.16)
+        z.1   = x.17^inv((x.16*x.18))
+    
+    10. x     = inv(x.16)
+        xr    = x.17^(x.16*x.18)
+        z     = 'g'^inv(x.16)
+        z.1   = x.17^x.18
+    
+    11. x     = inv(x.17)
+        xr    = x.18^(x.19*inv(x.20))
+        z     = 'g'^inv(x.17)
+        z.1   = x.18^(x.19*inv((x.17*x.20)))
+    
+    12. x     = inv((x.16*x.17))
+        xr    = x.18^x.17
+        z     = 'g'^inv((x.16*x.17))
+        z.1   = x.18^inv(x.16)
+    
+    13. x     = inv((x.17*x.18))
+        xr    = x.19^(x.17*x.20)
+        z     = 'g'^inv((x.17*x.18))
+        z.1   = x.19^(x.20*inv(x.18))
+    
+    14. x     = inv((x.17*x.18))
+        xr    = x.19^(x.17*inv(x.20))
+        z     = 'g'^inv((x.17*x.18))
+        z.1   = x.19^inv((x.18*x.20))
+    
+    15. x     = inv((x.18*x.19))
+        xr    = x.20^(x.18*x.21*inv(x.22))
+        z     = 'g'^inv((x.18*x.19))
+        z.1   = x.20^(x.21*inv((x.19*x.22)))
+    
+    16. x     = one
+        xr    = xr.14
+        z     = 'g'
+        z.1   = xr.14
+    
+    17. x     = (x.16*x.17)
+        xr    = x.18^inv(x.16)
+        z     = 'g'^(x.16*x.17)
+        z.1   = x.18^x.17
+    
+    18. x     = (x.16*inv(x.17))
+        xr    = x.18^x.17
+        z     = 'g'^(x.16*inv(x.17))
+        z.1   = x.18^x.16
+    
+    19. x     = (x.17*x.18)
+        xr    = x.19^inv((x.17*x.20))
+        z     = 'g'^(x.17*x.18)
+        z.1   = x.19^(x.18*inv(x.20))
+    
+    20. x     = (x.17*x.18)
+        xr    = x.19^(x.20*inv(x.17))
+        z     = 'g'^(x.17*x.18)
+        z.1   = x.19^(x.18*x.20)
+    
+    21. x     = (x.17*x.18*inv(x.19))
+        xr    = x.20^(x.19*inv(x.17))
+        z     = 'g'^(x.17*x.18*inv(x.19))
+        z.1   = x.20^x.18
+    
+    22. x     = (x.17*inv(x.18))
+        xr    = z.16^(x.18*inv(x.17))
+        z     = 'g'^(x.17*inv(x.18))
+        z.1   = z.16
+    
+    23. x     = (x.17*inv(x.18))
+        xr    = x.19^inv(x.20)
+        z     = 'g'^(x.17*inv(x.18))
+        z.1   = x.19^(x.17*inv((x.18*x.20)))
+    
+    24. x     = (x.17*inv(x.18))
+        xr    = x.19^inv((x.17*x.20))
+        z     = 'g'^(x.17*inv(x.18))
+        z.1   = x.19^inv((x.18*x.20))
+    
+    25. x     = (x.17*inv(x.18))
+        xr    = x.19^(x.18*x.20)
+        z     = 'g'^(x.17*inv(x.18))
+        z.1   = x.19^(x.17*x.20)
+    
+    26. x     = (x.17*inv(x.18))
+        xr    = x.19^(x.18*x.20*inv(x.17))
+        z     = 'g'^(x.17*inv(x.18))
+        z.1   = x.19^x.20
+    
+    27. x     = (x.17*inv(x.18))
+        xr    = x.19^(x.18*inv((x.17*x.20)))
+        z     = 'g'^(x.17*inv(x.18))
+        z.1   = x.19^inv(x.20)
+    
+    28. x     = (x.17*inv((x.18*x.19)))
+        xr    = x.20^x.19
+        z     = 'g'^(x.17*inv((x.18*x.19)))
+        z.1   = x.20^(x.17*inv(x.18))
+    
+    29. x     = (x.17*inv((x.18*x.19)))
+        xr    = x.20^(x.19*inv(x.17))
+        z     = 'g'^(x.17*inv((x.18*x.19)))
+        z.1   = x.20^inv(x.18)
+    
+    30. x     = (x.18*x.19)
+        xr    = x.20^(x.21*inv((x.18*x.22)))
+        z     = 'g'^(x.18*x.19)
+        z.1   = x.20^(x.19*x.21*inv(x.22))
+    
+    31. x     = (x.18*x.19*inv(x.20))
+        xr    = x.21^inv((x.19*x.22))
+        z     = 'g'^(x.18*x.19*inv(x.20))
+        z.1   = x.21^(x.18*inv((x.20*x.22)))
+    
+    32. x     = (x.18*x.19*inv(x.20))
+        xr    = x.21^(x.20*x.22*inv(x.18))
+        z     = 'g'^(x.18*x.19*inv(x.20))
+        z.1   = x.21^(x.19*x.22)
+    
+    33. x     = (x.18*x.19*inv(x.20))
+        xr    = x.21^(x.20*inv((x.18*x.22)))
+        z     = 'g'^(x.18*x.19*inv(x.20))
+        z.1   = x.21^(x.19*inv(x.22))
+    
+    34. x     = (x.18*x.19*inv((x.20*x.21)))
+        xr    = x.22^(x.21*inv(x.19))
+        z     = 'g'^(x.18*x.19*inv((x.20*x.21)))
+        z.1   = x.22^(x.18*inv(x.20))
+    
+    35. x     = (x.18*inv(x.19))
+        xr    = x.20^(x.19*x.21*inv((x.18*x.22)))
+        z     = 'g'^(x.18*inv(x.19))
+        z.1   = x.20^(x.21*inv(x.22))
+    
+    36. x     = (x.18*inv(x.19))
+        xr    = x.20^(x.21*inv(x.22))
+        z     = 'g'^(x.18*inv(x.19))
+        z.1   = x.20^(x.18*x.21*inv((x.19*x.22)))
+    
+    37. x     = (x.18*inv(x.19))
+        xr    = x.20^(x.21*inv((x.18*x.22)))
+        z     = 'g'^(x.18*inv(x.19))
+        z.1   = x.20^(x.21*inv((x.19*x.22)))
+    
+    38. x     = (x.18*inv((x.19*x.20)))
+        xr    = x.21^(x.19*x.22)
+        z     = 'g'^(x.18*inv((x.19*x.20)))
+        z.1   = x.21^(x.18*x.22*inv(x.20))
+    
+    39. x     = (x.18*inv((x.19*x.20)))
+        xr    = x.21^(x.19*x.22*inv(x.18))
+        z     = 'g'^(x.18*inv((x.19*x.20)))
+        z.1   = x.21^(x.22*inv(x.20))
+    
+    40. x     = (x.18*inv((x.19*x.20)))
+        xr    = x.21^(x.19*inv(x.22))
+        z     = 'g'^(x.18*inv((x.19*x.20)))
+        z.1   = x.21^(x.18*inv((x.20*x.22)))
+    
+    41. x     = (x.18*inv((x.19*x.20)))
+        xr    = x.21^(x.19*inv((x.18*x.22)))
+        z     = 'g'^(x.18*inv((x.19*x.20)))
+        z.1   = x.21^inv((x.20*x.22))
+    
+    42. x     = (x.19*x.20*inv(x.21))
+        xr    = x.22^(x.21*x.23*inv((x.19*x.24)))
+        z     = 'g'^(x.19*x.20*inv(x.21))
+        z.1   = x.22^(x.20*x.23*inv(x.24))
+    
+    43. x     = (x.19*x.20*inv(x.21))
+        xr    = x.22^(x.23*inv((x.19*x.24)))
+        z     = 'g'^(x.19*x.20*inv(x.21))
+        z.1   = x.22^(x.20*x.23*inv((x.21*x.24)))
+    
+    44. x     = (x.19*x.20*inv((x.21*x.22)))
+        xr    = x.23^(x.21*x.24*inv(x.19))
+        z     = 'g'^(x.19*x.20*inv((x.21*x.22)))
+        z.1   = x.23^(x.20*x.24*inv(x.22))
+    
+    45. x     = (x.19*x.20*inv((x.21*x.22)))
+        xr    = x.23^(x.21*inv((x.19*x.24)))
+        z     = 'g'^(x.19*x.20*inv((x.21*x.22)))
+        z.1   = x.23^(x.20*inv((x.22*x.24)))
+    
+    46. x     = (x.19*inv((x.20*x.21)))
+        xr    = x.22^(x.20*x.23*inv(x.24))
+        z     = 'g'^(x.19*inv((x.20*x.21)))
+        z.1   = x.22^(x.19*x.23*inv((x.21*x.24)))
+    
+    47. x     = (x.19*inv((x.20*x.21)))
+        xr    = x.22^(x.20*x.23*inv((x.19*x.24)))
+        z     = 'g'^(x.19*inv((x.20*x.21)))
+        z.1   = x.22^(x.23*inv((x.21*x.24)))
+    
+    48. x     = (x.20*x.21*inv((x.22*x.23)))
+        xr    = x.24^(x.22*x.25*inv((x.20*x.26)))
+        z     = 'g'^(x.20*x.21*inv((x.22*x.23)))
+        z.1   = x.24^(x.21*x.25*inv((x.23*x.26)))
+  */
+
+rule (modulo E) VSignature:
+   [ V1( sv, sr, sid, t, zc, zp ) ]
+  --[ VSign( t ) ]->
+   [ V2( sr, sid, t, zc, zp ), Out( <sid, sign(<'Vehicle', t>, sv)> ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) RCiphertext:
+   [ R0( sv, sr, nv, xv, sid, nr, y, d ), In( <sid, ciphertext> ) ]
+  -->
+   [
+   R1( sv, sr, sid,
+       <nv, xv, pk(sv), sid, nr, 'g'^y, ek(d), pk(sr), 'suite', ciphertext>,
+       xv^y, dec(ciphertext, d)
+   )
+   ]
+
+  /*
+  rule (modulo AC) RCiphertext:
+     [ R0( sv, sr, nv, xv, sid, nr, y, d ), In( <sid, ciphertext> ) ]
+    -->
+     [
+     R1( sv, sr, sid,
+         <nv, xv, pk(sv), sid, nr, z, ek(d), pk(sr), 'suite', ciphertext>, z.1,
+         z.2
+     )
+     ]
+    variants (modulo AC)
+     1. ciphertext
+              = ciphertext.15
+        d     = d.16
+        xv    = xv.22
+        y     = y.23
+        z     = 'g'^y.23
+        z.1   = xv.22^y.23
+        z.2   = dec(ciphertext.15, d.16)
+    
+     2. ciphertext
+              = ciphertext.15
+        d     = d.16
+        xv    = xv.22
+        y     = one
+        z     = 'g'
+        z.1   = xv.22
+        z.2   = dec(ciphertext.15, d.16)
+    
+     3. ciphertext
+              = ciphertext.15
+        d     = d.16
+        xv    = DH_neutral
+        y     = y.23
+        z     = 'g'^y.23
+        z.1   = DH_neutral
+        z.2   = dec(ciphertext.15, d.16)
+    
+     4. ciphertext
+              = ciphertext.17
+        d     = d.18
+        xv    = z.28^x.31
+        y     = inv(x.31)
+        z     = 'g'^inv(x.31)
+        z.1   = z.28
+        z.2   = dec(ciphertext.17, d.18)
+    
+     5. ciphertext
+              = ciphertext.17
+        d     = d.18
+        xv    = z.28^inv(y.25)
+        y     = y.25
+        z     = 'g'^y.25
+        z.1   = z.28
+        z.2   = dec(ciphertext.17, d.18)
+    
+     6. ciphertext
+              = ciphertext.17
+        d     = d.18
+        xv    = x.30^x.31
+        y     = y.25
+        z     = 'g'^y.25
+        z.1   = x.30^(y.25*x.31)
+        z.2   = dec(ciphertext.17, d.18)
+    
+     7. ciphertext
+              = ciphertext.18
+        d     = d.19
+        xv    = z.29^(x.32*inv(x.33))
+        y     = (x.33*inv(x.32))
+        z     = 'g'^(x.33*inv(x.32))
+        z.1   = z.29
+        z.2   = dec(ciphertext.18, d.19)
+    
+     8. ciphertext
+              = ciphertext.18
+        d     = d.19
+        xv    = x.31^x.32
+        y     = inv((x.32*x.33))
+        z     = 'g'^inv((x.32*x.33))
+        z.1   = x.31^inv(x.33)
+        z.2   = dec(ciphertext.18, d.19)
+    
+     9. ciphertext
+              = ciphertext.18
+        d     = d.19
+        xv    = x.31^x.32
+        y     = (x.33*inv(x.32))
+        z     = 'g'^(x.33*inv(x.32))
+        z.1   = x.31^x.33
+        z.2   = dec(ciphertext.18, d.19)
+    
+    10. ciphertext
+              = ciphertext.18
+        d     = d.19
+        xv    = x.31^inv(x.32)
+        y     = inv(x.33)
+        z     = 'g'^inv(x.33)
+        z.1   = x.31^inv((x.32*x.33))
+        z.2   = dec(ciphertext.18, d.19)
+    
+    11. ciphertext
+              = ciphertext.18
+        d     = d.19
+        xv    = x.31^inv(x.32)
+        y     = (x.32*x.33)
+        z     = 'g'^(x.32*x.33)
+        z.1   = x.31^x.33
+        z.2   = dec(ciphertext.18, d.19)
+    
+    12. ciphertext
+              = ciphertext.18
+        d     = d.19
+        xv    = x.31^inv((y.26*x.32))
+        y     = y.26
+        z     = 'g'^y.26
+        z.1   = x.31^inv(x.32)
+        z.2   = dec(ciphertext.18, d.19)
+    
+    13. ciphertext
+              = ciphertext.18
+        d     = d.19
+        xv    = x.31^(x.32*x.33)
+        y     = inv(x.32)
+        z     = 'g'^inv(x.32)
+        z.1   = x.31^x.33
+        z.2   = dec(ciphertext.18, d.19)
+    
+    14. ciphertext
+              = ciphertext.18
+        d     = d.19
+        xv    = x.31^(x.32*inv(y.26))
+        y     = y.26
+        z     = 'g'^y.26
+        z.1   = x.31^x.32
+        z.2   = dec(ciphertext.18, d.19)
+    
+    15. ciphertext
+              = ciphertext.19
+        d     = d.20
+        xv    = x.32^x.33
+        y     = (x.34*inv((x.33*x.35)))
+        z     = 'g'^(x.34*inv((x.33*x.35)))
+        z.1   = x.32^(x.34*inv(x.35))
+        z.2   = dec(ciphertext.19, d.20)
+    
+    16. ciphertext
+              = ciphertext.19
+        d     = d.20
+        xv    = x.32^inv(x.33)
+        y     = (x.34*inv(x.35))
+        z     = 'g'^(x.34*inv(x.35))
+        z.1   = x.32^(x.34*inv((x.33*x.35)))
+        z.2   = dec(ciphertext.19, d.20)
+    
+    17. ciphertext
+              = ciphertext.19
+        d     = d.20
+        xv    = x.32^inv((x.33*x.34))
+        y     = (x.33*x.35)
+        z     = 'g'^(x.33*x.35)
+        z.1   = x.32^(x.35*inv(x.34))
+        z.2   = dec(ciphertext.19, d.20)
+    
+    18. ciphertext
+              = ciphertext.19
+        d     = d.20
+        xv    = x.32^inv((x.33*x.34))
+        y     = (x.33*inv(x.35))
+        z     = 'g'^(x.33*inv(x.35))
+        z.1   = x.32^inv((x.34*x.35))
+        z.2   = dec(ciphertext.19, d.20)
+    
+    19. ciphertext
+              = ciphertext.19
+        d     = d.20
+        xv    = x.32^(x.33*x.34)
+        y     = inv((x.33*x.35))
+        z     = 'g'^inv((x.33*x.35))
+        z.1   = x.32^(x.34*inv(x.35))
+        z.2   = dec(ciphertext.19, d.20)
+    
+    20. ciphertext
+              = ciphertext.19
+        d     = d.20
+        xv    = x.32^(x.33*x.34)
+        y     = (x.35*inv(x.33))
+        z     = 'g'^(x.35*inv(x.33))
+        z.1   = x.32^(x.34*x.35)
+        z.2   = dec(ciphertext.19, d.20)
+    
+    21. ciphertext
+              = ciphertext.19
+        d     = d.20
+        xv    = x.32^(x.33*x.34*inv(x.35))
+        y     = (x.35*inv(x.34))
+        z     = 'g'^(x.35*inv(x.34))
+        z.1   = x.32^x.33
+        z.2   = dec(ciphertext.19, d.20)
+    
+    22. ciphertext
+              = ciphertext.19
+        d     = d.20
+        xv    = x.32^(x.33*inv(x.34))
+        y     = inv(x.35)
+        z     = 'g'^inv(x.35)
+        z.1   = x.32^(x.33*inv((x.34*x.35)))
+        z.2   = dec(ciphertext.19, d.20)
+    
+    23. ciphertext
+              = ciphertext.19
+        d     = d.20
+        xv    = x.32^(x.33*inv(x.34))
+        y     = inv((x.33*x.35))
+        z     = 'g'^inv((x.33*x.35))
+        z.1   = x.32^inv((x.34*x.35))
+        z.2   = dec(ciphertext.19, d.20)
+    
+    24. ciphertext
+              = ciphertext.19
+        d     = d.20
+        xv    = x.32^(x.33*inv(x.34))
+        y     = (x.34*x.35)
+        z     = 'g'^(x.34*x.35)
+        z.1   = x.32^(x.33*x.35)
+        z.2   = dec(ciphertext.19, d.20)
+    
+    25. ciphertext
+              = ciphertext.19
+        d     = d.20
+        xv    = x.32^(x.33*inv(x.34))
+        y     = (x.34*x.35*inv(x.33))
+        z     = 'g'^(x.34*x.35*inv(x.33))
+        z.1   = x.32^x.35
+        z.2   = dec(ciphertext.19, d.20)
+    
+    26. ciphertext
+              = ciphertext.19
+        d     = d.20
+        xv    = x.32^(x.33*inv(x.34))
+        y     = (x.34*inv((x.33*x.35)))
+        z     = 'g'^(x.34*inv((x.33*x.35)))
+        z.1   = x.32^inv(x.35)
+        z.2   = dec(ciphertext.19, d.20)
+    
+    27. ciphertext
+              = ciphertext.19
+        d     = d.20
+        xv    = x.32^(x.33*inv((y.27*x.34)))
+        y     = y.27
+        z     = 'g'^y.27
+        z.1   = x.32^(x.33*inv(x.34))
+        z.2   = dec(ciphertext.19, d.20)
+    
+    28. ciphertext
+              = ciphertext.19
+        d     = d.20
+        xv    = x.32^(x.33*inv((x.34*x.35)))
+        y     = (x.35*inv(x.33))
+        z     = 'g'^(x.35*inv(x.33))
+        z.1   = x.32^inv(x.34)
+        z.2   = dec(ciphertext.19, d.20)
+    
+    29. ciphertext
+              = ciphertext.20
+        d     = d.21
+        xv    = x.33^inv((x.34*x.35))
+        y     = (x.34*x.36*inv(x.37))
+        z     = 'g'^(x.34*x.36*inv(x.37))
+        z.1   = x.33^(x.36*inv((x.35*x.37)))
+        z.2   = dec(ciphertext.20, d.21)
+    
+    30. ciphertext
+              = ciphertext.20
+        d     = d.21
+        xv    = x.33^(x.34*x.35)
+        y     = (x.36*inv((x.34*x.37)))
+        z     = 'g'^(x.36*inv((x.34*x.37)))
+        z.1   = x.33^(x.35*x.36*inv(x.37))
+        z.2   = dec(ciphertext.20, d.21)
+    
+    31. ciphertext
+              = ciphertext.20
+        d     = d.21
+        xv    = x.33^(x.34*x.35*inv(x.36))
+        y     = inv((x.35*x.37))
+        z     = 'g'^inv((x.35*x.37))
+        z.1   = x.33^(x.34*inv((x.36*x.37)))
+        z.2   = dec(ciphertext.20, d.21)
+    
+    32. ciphertext
+              = ciphertext.20
+        d     = d.21
+        xv    = x.33^(x.34*x.35*inv(x.36))
+        y     = (x.36*x.37*inv(x.34))
+        z     = 'g'^(x.36*x.37*inv(x.34))
+        z.1   = x.33^(x.35*x.37)
+        z.2   = dec(ciphertext.20, d.21)
+    
+    33. ciphertext
+              = ciphertext.20
+        d     = d.21
+        xv    = x.33^(x.34*x.35*inv(x.36))
+        y     = (x.36*inv((x.34*x.37)))
+        z     = 'g'^(x.36*inv((x.34*x.37)))
+        z.1   = x.33^(x.35*inv(x.37))
+        z.2   = dec(ciphertext.20, d.21)
+    
+    34. ciphertext
+              = ciphertext.20
+        d     = d.21
+        xv    = x.33^(x.34*x.35*inv((x.36*x.37)))
+        y     = (x.37*inv(x.35))
+        z     = 'g'^(x.37*inv(x.35))
+        z.1   = x.33^(x.34*inv(x.36))
+        z.2   = dec(ciphertext.20, d.21)
+    
+    35. ciphertext
+              = ciphertext.20
+        d     = d.21
+        xv    = x.33^(x.34*inv(x.35))
+        y     = (x.35*x.36*inv((x.34*x.37)))
+        z     = 'g'^(x.35*x.36*inv((x.34*x.37)))
+        z.1   = x.33^(x.36*inv(x.37))
+        z.2   = dec(ciphertext.20, d.21)
+    
+    36. ciphertext
+              = ciphertext.20
+        d     = d.21
+        xv    = x.33^(x.34*inv(x.35))
+        y     = (x.36*inv(x.37))
+        z     = 'g'^(x.36*inv(x.37))
+        z.1   = x.33^(x.34*x.36*inv((x.35*x.37)))
+        z.2   = dec(ciphertext.20, d.21)
+    
+    37. ciphertext
+              = ciphertext.20
+        d     = d.21
+        xv    = x.33^(x.34*inv(x.35))
+        y     = (x.36*inv((x.34*x.37)))
+        z     = 'g'^(x.36*inv((x.34*x.37)))
+        z.1   = x.33^(x.36*inv((x.35*x.37)))
+        z.2   = dec(ciphertext.20, d.21)
+    
+    38. ciphertext
+              = ciphertext.20
+        d     = d.21
+        xv    = x.33^(x.34*inv((x.35*x.36)))
+        y     = (x.35*x.37)
+        z     = 'g'^(x.35*x.37)
+        z.1   = x.33^(x.34*x.37*inv(x.36))
+        z.2   = dec(ciphertext.20, d.21)
+    
+    39. ciphertext
+              = ciphertext.20
+        d     = d.21
+        xv    = x.33^(x.34*inv((x.35*x.36)))
+        y     = (x.35*x.37*inv(x.34))
+        z     = 'g'^(x.35*x.37*inv(x.34))
+        z.1   = x.33^(x.37*inv(x.36))
+        z.2   = dec(ciphertext.20, d.21)
+    
+    40. ciphertext
+              = ciphertext.20
+        d     = d.21
+        xv    = x.33^(x.34*inv((x.35*x.36)))
+        y     = (x.35*inv(x.37))
+        z     = 'g'^(x.35*inv(x.37))
+        z.1   = x.33^(x.34*inv((x.36*x.37)))
+        z.2   = dec(ciphertext.20, d.21)
+    
+    41. ciphertext
+              = ciphertext.20
+        d     = d.21
+        xv    = x.33^(x.34*inv((x.35*x.36)))
+        y     = (x.35*inv((x.34*x.37)))
+        z     = 'g'^(x.35*inv((x.34*x.37)))
+        z.1   = x.33^inv((x.36*x.37))
+        z.2   = dec(ciphertext.20, d.21)
+    
+    42. ciphertext
+              = ciphertext.21
+        d     = d.22
+        xv    = x.34^(x.35*x.36*inv(x.37))
+        y     = (x.37*x.38*inv((x.35*x.39)))
+        z     = 'g'^(x.37*x.38*inv((x.35*x.39)))
+        z.1   = x.34^(x.36*x.38*inv(x.39))
+        z.2   = dec(ciphertext.21, d.22)
+    
+    43. ciphertext
+              = ciphertext.21
+        d     = d.22
+        xv    = x.34^(x.35*x.36*inv(x.37))
+        y     = (x.38*inv((x.35*x.39)))
+        z     = 'g'^(x.38*inv((x.35*x.39)))
+        z.1   = x.34^(x.36*x.38*inv((x.37*x.39)))
+        z.2   = dec(ciphertext.21, d.22)
+    
+    44. ciphertext
+              = ciphertext.21
+        d     = d.22
+        xv    = x.34^(x.35*x.36*inv((x.37*x.38)))
+        y     = (x.37*x.39*inv(x.35))
+        z     = 'g'^(x.37*x.39*inv(x.35))
+        z.1   = x.34^(x.36*x.39*inv(x.38))
+        z.2   = dec(ciphertext.21, d.22)
+    
+    45. ciphertext
+              = ciphertext.21
+        d     = d.22
+        xv    = x.34^(x.35*x.36*inv((x.37*x.38)))
+        y     = (x.37*inv((x.35*x.39)))
+        z     = 'g'^(x.37*inv((x.35*x.39)))
+        z.1   = x.34^(x.36*inv((x.38*x.39)))
+        z.2   = dec(ciphertext.21, d.22)
+    
+    46. ciphertext
+              = ciphertext.21
+        d     = d.22
+        xv    = x.34^(x.35*inv((x.36*x.37)))
+        y     = (x.36*x.38*inv(x.39))
+        z     = 'g'^(x.36*x.38*inv(x.39))
+        z.1   = x.34^(x.35*x.38*inv((x.37*x.39)))
+        z.2   = dec(ciphertext.21, d.22)
+    
+    47. ciphertext
+              = ciphertext.21
+        d     = d.22
+        xv    = x.34^(x.35*inv((x.36*x.37)))
+        y     = (x.36*x.38*inv((x.35*x.39)))
+        z     = 'g'^(x.36*x.38*inv((x.35*x.39)))
+        z.1   = x.34^(x.38*inv((x.37*x.39)))
+        z.2   = dec(ciphertext.21, d.22)
+    
+    48. ciphertext
+              = ciphertext.22
+        d     = d.23
+        xv    = x.35^(x.36*x.37*inv((x.38*x.39)))
+        y     = (x.38*x.40*inv((x.36*x.41)))
+        z     = 'g'^(x.38*x.40*inv((x.36*x.41)))
+        z.1   = x.35^(x.37*x.40*inv((x.39*x.41)))
+        z.2   = dec(ciphertext.22, d.23)
+    
+    49. ciphertext
+              = ct(z.28, ek(d.17))
+        d     = d.17
+        xv    = xv.23
+        y     = y.24
+        z     = 'g'^y.24
+        z.1   = xv.23^y.24
+        z.2   = z.28
+    
+    50. ciphertext
+              = ct(z.28, ek(d.17))
+        d     = d.17
+        xv    = xv.23
+        y     = one
+        z     = 'g'
+        z.1   = xv.23
+        z.2   = z.28
+    
+    51. ciphertext
+              = ct(z.28, ek(d.17))
+        d     = d.17
+        xv    = DH_neutral
+        y     = y.24
+        z     = 'g'^y.24
+        z.1   = DH_neutral
+        z.2   = z.28
+    
+    52. ciphertext
+              = ct(z.34, ek(d.23))
+        d     = d.23
+        xv    = z.33^x.43
+        y     = inv(x.43)
+        z     = 'g'^inv(x.43)
+        z.1   = z.33
+        z.2   = z.34
+    
+    53. ciphertext
+              = ct(z.34, ek(d.23))
+        d     = d.23
+        xv    = z.33^inv(y.30)
+        y     = y.30
+        z     = 'g'^y.30
+        z.1   = z.33
+        z.2   = z.34
+    
+    54. ciphertext
+              = ct(z.35, ek(d.24))
+        d     = d.24
+        xv    = z.34^(x.44*inv(x.45))
+        y     = (x.45*inv(x.44))
+        z     = 'g'^(x.45*inv(x.44))
+        z.1   = z.34
+        z.2   = z.35
+    
+    55. ciphertext
+              = ct(z.35, ek(d.24))
+        d     = d.24
+        xv    = x.43^x.44
+        y     = y.31
+        z     = 'g'^y.31
+        z.1   = x.43^(y.31*x.44)
+        z.2   = z.35
+    
+    56. ciphertext
+              = ct(z.35, ek(d.24))
+        d     = d.24
+        xv    = x.43^x.44
+        y     = inv((x.44*x.45))
+        z     = 'g'^inv((x.44*x.45))
+        z.1   = x.43^inv(x.45)
+        z.2   = z.35
+    
+    57. ciphertext
+              = ct(z.35, ek(d.24))
+        d     = d.24
+        xv    = x.43^x.44
+        y     = (x.45*inv(x.44))
+        z     = 'g'^(x.45*inv(x.44))
+        z.1   = x.43^x.45
+        z.2   = z.35
+    
+    58. ciphertext
+              = ct(z.35, ek(d.24))
+        d     = d.24
+        xv    = x.43^inv(x.44)
+        y     = inv(x.45)
+        z     = 'g'^inv(x.45)
+        z.1   = x.43^inv((x.44*x.45))
+        z.2   = z.35
+    
+    59. ciphertext
+              = ct(z.35, ek(d.24))
+        d     = d.24
+        xv    = x.43^inv(x.44)
+        y     = (x.44*x.45)
+        z     = 'g'^(x.44*x.45)
+        z.1   = x.43^x.45
+        z.2   = z.35
+    
+    60. ciphertext
+              = ct(z.35, ek(d.24))
+        d     = d.24
+        xv    = x.43^inv((y.31*x.44))
+        y     = y.31
+        z     = 'g'^y.31
+        z.1   = x.43^inv(x.44)
+        z.2   = z.35
+    
+    61. ciphertext
+              = ct(z.35, ek(d.24))
+        d     = d.24
+        xv    = x.43^(x.44*x.45)
+        y     = inv(x.44)
+        z     = 'g'^inv(x.44)
+        z.1   = x.43^x.45
+        z.2   = z.35
+    
+    62. ciphertext
+              = ct(z.35, ek(d.24))
+        d     = d.24
+        xv    = x.43^(x.44*inv(y.31))
+        y     = y.31
+        z     = 'g'^y.31
+        z.1   = x.43^x.44
+        z.2   = z.35
+    
+    63. ciphertext
+              = ct(z.36, ek(d.25))
+        d     = d.25
+        xv    = x.44^x.45
+        y     = (x.46*inv((x.45*x.47)))
+        z     = 'g'^(x.46*inv((x.45*x.47)))
+        z.1   = x.44^(x.46*inv(x.47))
+        z.2   = z.36
+    
+    64. ciphertext
+              = ct(z.36, ek(d.25))
+        d     = d.25
+        xv    = x.44^inv(x.45)
+        y     = (x.46*inv(x.47))
+        z     = 'g'^(x.46*inv(x.47))
+        z.1   = x.44^(x.46*inv((x.45*x.47)))
+        z.2   = z.36
+    
+    65. ciphertext
+              = ct(z.36, ek(d.25))
+        d     = d.25
+        xv    = x.44^inv((x.45*x.46))
+        y     = (x.45*x.47)
+        z     = 'g'^(x.45*x.47)
+        z.1   = x.44^(x.47*inv(x.46))
+        z.2   = z.36
+    
+    66. ciphertext
+              = ct(z.36, ek(d.25))
+        d     = d.25
+        xv    = x.44^inv((x.45*x.46))
+        y     = (x.45*inv(x.47))
+        z     = 'g'^(x.45*inv(x.47))
+        z.1   = x.44^inv((x.46*x.47))
+        z.2   = z.36
+    
+    67. ciphertext
+              = ct(z.36, ek(d.25))
+        d     = d.25
+        xv    = x.44^(x.45*x.46)
+        y     = inv((x.45*x.47))
+        z     = 'g'^inv((x.45*x.47))
+        z.1   = x.44^(x.46*inv(x.47))
+        z.2   = z.36
+    
+    68. ciphertext
+              = ct(z.36, ek(d.25))
+        d     = d.25
+        xv    = x.44^(x.45*x.46)
+        y     = (x.47*inv(x.45))
+        z     = 'g'^(x.47*inv(x.45))
+        z.1   = x.44^(x.46*x.47)
+        z.2   = z.36
+    
+    69. ciphertext
+              = ct(z.36, ek(d.25))
+        d     = d.25
+        xv    = x.44^(x.45*x.46*inv(x.47))
+        y     = (x.47*inv(x.46))
+        z     = 'g'^(x.47*inv(x.46))
+        z.1   = x.44^x.45
+        z.2   = z.36
+    
+    70. ciphertext
+              = ct(z.36, ek(d.25))
+        d     = d.25
+        xv    = x.44^(x.45*inv(x.46))
+        y     = inv(x.47)
+        z     = 'g'^inv(x.47)
+        z.1   = x.44^(x.45*inv((x.46*x.47)))
+        z.2   = z.36
+    
+    71. ciphertext
+              = ct(z.36, ek(d.25))
+        d     = d.25
+        xv    = x.44^(x.45*inv(x.46))
+        y     = inv((x.45*x.47))
+        z     = 'g'^inv((x.45*x.47))
+        z.1   = x.44^inv((x.46*x.47))
+        z.2   = z.36
+    
+    72. ciphertext
+              = ct(z.36, ek(d.25))
+        d     = d.25
+        xv    = x.44^(x.45*inv(x.46))
+        y     = (x.46*x.47)
+        z     = 'g'^(x.46*x.47)
+        z.1   = x.44^(x.45*x.47)
+        z.2   = z.36
+    
+    73. ciphertext
+              = ct(z.36, ek(d.25))
+        d     = d.25
+        xv    = x.44^(x.45*inv(x.46))
+        y     = (x.46*x.47*inv(x.45))
+        z     = 'g'^(x.46*x.47*inv(x.45))
+        z.1   = x.44^x.47
+        z.2   = z.36
+    
+    74. ciphertext
+              = ct(z.36, ek(d.25))
+        d     = d.25
+        xv    = x.44^(x.45*inv(x.46))
+        y     = (x.46*inv((x.45*x.47)))
+        z     = 'g'^(x.46*inv((x.45*x.47)))
+        z.1   = x.44^inv(x.47)
+        z.2   = z.36
+    
+    75. ciphertext
+              = ct(z.36, ek(d.25))
+        d     = d.25
+        xv    = x.44^(x.45*inv((y.32*x.46)))
+        y     = y.32
+        z     = 'g'^y.32
+        z.1   = x.44^(x.45*inv(x.46))
+        z.2   = z.36
+    
+    76. ciphertext
+              = ct(z.36, ek(d.25))
+        d     = d.25
+        xv    = x.44^(x.45*inv((x.46*x.47)))
+        y     = (x.47*inv(x.45))
+        z     = 'g'^(x.47*inv(x.45))
+        z.1   = x.44^inv(x.46)
+        z.2   = z.36
+    
+    77. ciphertext
+              = ct(z.37, ek(d.26))
+        d     = d.26
+        xv    = x.45^inv((x.46*x.47))
+        y     = (x.46*x.48*inv(x.49))
+        z     = 'g'^(x.46*x.48*inv(x.49))
+        z.1   = x.45^(x.48*inv((x.47*x.49)))
+        z.2   = z.37
+    
+    78. ciphertext
+              = ct(z.37, ek(d.26))
+        d     = d.26
+        xv    = x.45^(x.46*x.47)
+        y     = (x.48*inv((x.46*x.49)))
+        z     = 'g'^(x.48*inv((x.46*x.49)))
+        z.1   = x.45^(x.47*x.48*inv(x.49))
+        z.2   = z.37
+    
+    79. ciphertext
+              = ct(z.37, ek(d.26))
+        d     = d.26
+        xv    = x.45^(x.46*x.47*inv(x.48))
+        y     = inv((x.47*x.49))
+        z     = 'g'^inv((x.47*x.49))
+        z.1   = x.45^(x.46*inv((x.48*x.49)))
+        z.2   = z.37
+    
+    80. ciphertext
+              = ct(z.37, ek(d.26))
+        d     = d.26
+        xv    = x.45^(x.46*x.47*inv(x.48))
+        y     = (x.48*x.49*inv(x.46))
+        z     = 'g'^(x.48*x.49*inv(x.46))
+        z.1   = x.45^(x.47*x.49)
+        z.2   = z.37
+    
+    81. ciphertext
+              = ct(z.37, ek(d.26))
+        d     = d.26
+        xv    = x.45^(x.46*x.47*inv(x.48))
+        y     = (x.48*inv((x.46*x.49)))
+        z     = 'g'^(x.48*inv((x.46*x.49)))
+        z.1   = x.45^(x.47*inv(x.49))
+        z.2   = z.37
+    
+    82. ciphertext
+              = ct(z.37, ek(d.26))
+        d     = d.26
+        xv    = x.45^(x.46*x.47*inv((x.48*x.49)))
+        y     = (x.49*inv(x.47))
+        z     = 'g'^(x.49*inv(x.47))
+        z.1   = x.45^(x.46*inv(x.48))
+        z.2   = z.37
+    
+    83. ciphertext
+              = ct(z.37, ek(d.26))
+        d     = d.26
+        xv    = x.45^(x.46*inv(x.47))
+        y     = (x.47*x.48*inv((x.46*x.49)))
+        z     = 'g'^(x.47*x.48*inv((x.46*x.49)))
+        z.1   = x.45^(x.48*inv(x.49))
+        z.2   = z.37
+    
+    84. ciphertext
+              = ct(z.37, ek(d.26))
+        d     = d.26
+        xv    = x.45^(x.46*inv(x.47))
+        y     = (x.48*inv(x.49))
+        z     = 'g'^(x.48*inv(x.49))
+        z.1   = x.45^(x.46*x.48*inv((x.47*x.49)))
+        z.2   = z.37
+    
+    85. ciphertext
+              = ct(z.37, ek(d.26))
+        d     = d.26
+        xv    = x.45^(x.46*inv(x.47))
+        y     = (x.48*inv((x.46*x.49)))
+        z     = 'g'^(x.48*inv((x.46*x.49)))
+        z.1   = x.45^(x.48*inv((x.47*x.49)))
+        z.2   = z.37
+    
+    86. ciphertext
+              = ct(z.37, ek(d.26))
+        d     = d.26
+        xv    = x.45^(x.46*inv((x.47*x.48)))
+        y     = (x.47*x.49)
+        z     = 'g'^(x.47*x.49)
+        z.1   = x.45^(x.46*x.49*inv(x.48))
+        z.2   = z.37
+    
+    87. ciphertext
+              = ct(z.37, ek(d.26))
+        d     = d.26
+        xv    = x.45^(x.46*inv((x.47*x.48)))
+        y     = (x.47*x.49*inv(x.46))
+        z     = 'g'^(x.47*x.49*inv(x.46))
+        z.1   = x.45^(x.49*inv(x.48))
+        z.2   = z.37
+    
+    88. ciphertext
+              = ct(z.37, ek(d.26))
+        d     = d.26
+        xv    = x.45^(x.46*inv((x.47*x.48)))
+        y     = (x.47*inv(x.49))
+        z     = 'g'^(x.47*inv(x.49))
+        z.1   = x.45^(x.46*inv((x.48*x.49)))
+        z.2   = z.37
+    
+    89. ciphertext
+              = ct(z.37, ek(d.26))
+        d     = d.26
+        xv    = x.45^(x.46*inv((x.47*x.48)))
+        y     = (x.47*inv((x.46*x.49)))
+        z     = 'g'^(x.47*inv((x.46*x.49)))
+        z.1   = x.45^inv((x.48*x.49))
+        z.2   = z.37
+    
+    90. ciphertext
+              = ct(z.38, ek(d.27))
+        d     = d.27
+        xv    = x.46^(x.47*x.48*inv(x.49))
+        y     = (x.49*x.50*inv((x.47*x.51)))
+        z     = 'g'^(x.49*x.50*inv((x.47*x.51)))
+        z.1   = x.46^(x.48*x.50*inv(x.51))
+        z.2   = z.38
+    
+    91. ciphertext
+              = ct(z.38, ek(d.27))
+        d     = d.27
+        xv    = x.46^(x.47*x.48*inv(x.49))
+        y     = (x.50*inv((x.47*x.51)))
+        z     = 'g'^(x.50*inv((x.47*x.51)))
+        z.1   = x.46^(x.48*x.50*inv((x.49*x.51)))
+        z.2   = z.38
+    
+    92. ciphertext
+              = ct(z.38, ek(d.27))
+        d     = d.27
+        xv    = x.46^(x.47*x.48*inv((x.49*x.50)))
+        y     = (x.49*x.51*inv(x.47))
+        z     = 'g'^(x.49*x.51*inv(x.47))
+        z.1   = x.46^(x.48*x.51*inv(x.50))
+        z.2   = z.38
+    
+    93. ciphertext
+              = ct(z.38, ek(d.27))
+        d     = d.27
+        xv    = x.46^(x.47*x.48*inv((x.49*x.50)))
+        y     = (x.49*inv((x.47*x.51)))
+        z     = 'g'^(x.49*inv((x.47*x.51)))
+        z.1   = x.46^(x.48*inv((x.50*x.51)))
+        z.2   = z.38
+    
+    94. ciphertext
+              = ct(z.38, ek(d.27))
+        d     = d.27
+        xv    = x.46^(x.47*inv((x.48*x.49)))
+        y     = (x.48*x.50*inv(x.51))
+        z     = 'g'^(x.48*x.50*inv(x.51))
+        z.1   = x.46^(x.47*x.50*inv((x.49*x.51)))
+        z.2   = z.38
+    
+    95. ciphertext
+              = ct(z.38, ek(d.27))
+        d     = d.27
+        xv    = x.46^(x.47*inv((x.48*x.49)))
+        y     = (x.48*x.50*inv((x.47*x.51)))
+        z     = 'g'^(x.48*x.50*inv((x.47*x.51)))
+        z.1   = x.46^(x.50*inv((x.49*x.51)))
+        z.2   = z.38
+    
+    96. ciphertext
+              = ct(z.39, ek(d.28))
+        d     = d.28
+        xv    = x.47^(x.48*x.49*inv((x.50*x.51)))
+        y     = (x.50*x.52*inv((x.48*x.53)))
+        z     = 'g'^(x.50*x.52*inv((x.48*x.53)))
+        z.1   = x.47^(x.49*x.52*inv((x.51*x.53)))
+        z.2   = z.39
+  */
+
+rule (modulo E) RSignature:
+   [ R1( sv, sr, sid, t, zc, zp ), In( <sid, sig> ) ]
+  --[ Eq( verify(sig, <'Vehicle', t>, pk(sv)), true ), RSign( t ) ]->
+   [ R2( sid, t, kdf(zc, zp, h(t)) ), Out( <sid, sign(<'RSU', t>, sr)> ) ]
+
+  /*
+  rule (modulo AC) RSignature:
+     [ R1( sv, sr, sid, t, zc, zp ), In( <sid, sig> ) ]
+    --[ Eq( z, true ), RSign( t ) ]->
+     [ R2( sid, t, kdf(zc, zp, h(t)) ), Out( <sid, sign(<'RSU', t>, sr)> ) ]
+    variants (modulo AC)
+    1. sig   = sig.11
+       sv    = sv.13
+       t     = t.14
+       z     = verify(sig.11, <'Vehicle', t.14>, pk(sv.13))
+    
+    2. sig   = sign(<'Vehicle', t.13>, sv.12)
+       sv    = sv.12
+       t     = t.13
+       z     = true
+  */
+
+rule (modulo E) VFinished:
+   [ V2( sr, sid, t, zc, zp ), In( <sid, sig> ) ]
+  --[ Eq( verify(sig, <'RSU', t>, pk(sr)), true ) ]->
+   [
+   V3( sid, t, kdf(zc, zp, h(t)) ),
+   Out( <sid, mac(kdf(kdf(zc, zp, h(t)), 'V2R-CONF', h(t)), <'V-FIN', h(t)>)
+        >
+   )
+   ]
+
+  /*
+  rule (modulo AC) VFinished:
+     [ V2( sr, sid, t, zc, zp ), In( <sid, sig> ) ]
+    --[ Eq( z, true ) ]->
+     [
+     V3( sid, t, kdf(zc, zp, h(t)) ),
+     Out( <sid, mac(kdf(kdf(zc, zp, h(t)), 'V2R-CONF', h(t)), <'V-FIN', h(t)>)
+          >
+     )
+     ]
+    variants (modulo AC)
+    1. sig   = sig.13
+       sr    = sr.14
+       t     = t.15
+       z     = verify(sig.13, <'RSU', t.15>, pk(sr.14))
+    
+    2. sig   = sign(<'RSU', t.13>, sr.12)
+       sr    = sr.12
+       t     = t.13
+       z     = true
+  */
+
+rule (modulo E) RAccept:
+   [
+   R2( sid, t, k ),
+   In( <sid, mac(kdf(k, 'V2R-CONF', h(t)), <'V-FIN', h(t)>)> )
+   ]
+  --[ RAccept( t, k ), Secret( kdf(k, 'APP', h(t)) ) ]->
+   [ Out( <sid, mac(kdf(k, 'R2V-CONF', h(t)), <'R-FIN', h(t)>)> ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) VAccept:
+   [
+   V3( sid, t, k ),
+   In( <sid, mac(kdf(k, 'R2V-CONF', h(t)), <'R-FIN', h(t)>)> )
+   ]
+  --[ VAccept( t, k ), Secret( kdf(k, 'APP', h(t)) ) ]->
+   [ ]
+
+  /* has exactly the trivial AC variant */
+
+lemma executable:
+  exists-trace
+  "∃ t k #i #j. (VAccept( t, k ) @ #i) ∧ (RAccept( t, k ) @ #j)"
+/*
+guarded formula characterizing all satisfying traces:
+"∃ t k #i #j. (VAccept( t, k ) @ #i) ∧ (RAccept( t, k ) @ #j)"
+*/
+simplify
+solve( V3( sid, t, k ) ▶₀ #i )
+  case VFinished
+  solve( R2( sid.1,
+             <~nv, 'g'^~x, pk(~sv), sid, nr, xr, e, pk(~sr), 'suite', ct(~r, e)>,
+             kdf(zc, ~r,
+                 h(<~nv, 'g'^~x, pk(~sv), sid, nr, xr, e, pk(~sr), 'suite', ct(~r, e)>))
+         ) ▶₀ #j )
+    case RSignature
+    solve( !KU( ~nv ) @ #vk.11 )
+      case VOffer
+      solve( !KU( ~sid ) @ #vk.2 )
+        case RResponse
+        solve( !KU( ~nr ) @ #vk.14 )
+          case RResponse
+          solve( !KU( sign(<'RSU', ~nv, 'g'^~x, pk(~sv), ~sid, ~nr, 'g'^~y, 
+                            ek(~d), pk(~sr), 'suite', ct(~r, ek(~d))>,
+                           ~sr)
+                 ) @ #vk.13 )
+            case RSignature
+            solve( !KU( sign(<'Vehicle', ~nv, 'g'^~x, pk(~sv), ~sid, ~nr, 'g'^~y, 
+                              ek(~d), pk(~sr), 'suite', ct(~r, ek(~d))>,
+                             ~sv)
+                   ) @ #vk.24 )
+              case VSignature
+              solve( !KU( mac(kdf(kdf('g'^(~x*~y), ~r,
+                                      h(<~nv, 'g'^~x, pk(~sv), ~sid, ~nr, 'g'^~y, ek(~d), pk(~sr), 'suite', 
+                                         ct(~r, ek(~d))>)),
+                                  'R2V-CONF',
+                                  h(<~nv, 'g'^~x, pk(~sv), ~sid, ~nr, 'g'^~y, ek(~d), pk(~sr), 'suite', 
+                                     ct(~r, ek(~d))>)),
+                              <'R-FIN', 
+                               h(<~nv, 'g'^~x, pk(~sv), ~sid, ~nr, 'g'^~y, ek(~d), pk(~sr), 'suite', 
+                                  ct(~r, ek(~d))>)
+                              >)
+                     ) @ #vk.14 )
+                case RAccept
+                solve( !KU( mac(kdf(kdf('g'^(~x*~y), ~r,
+                                        h(<~nv, 'g'^~x, pk(~sv), ~sid, ~nr, 'g'^~y, ek(~d), pk(~sr), 'suite', 
+                                           ct(~r, ek(~d))>)),
+                                    'V2R-CONF',
+                                    h(<~nv, 'g'^~x, pk(~sv), ~sid, ~nr, 'g'^~y, ek(~d), pk(~sr), 'suite', 
+                                       ct(~r, ek(~d))>)),
+                                <'V-FIN', 
+                                 h(<~nv, 'g'^~x, pk(~sv), ~sid, ~nr, 'g'^~y, ek(~d), pk(~sr), 'suite', 
+                                    ct(~r, ek(~d))>)
+                                >)
+                       ) @ #vk.15 )
+                  case VFinished
+                  solve( !KU( pk(~sr) ) @ #vk.21 )
+                    case RResponse
+                    solve( !KU( ct(~r, ek(~d)) ) @ #vk.26 )
+                      case VCiphertext
+                      solve( !KU( 'g'^~x ) @ #vk.28 )
+                        case VOffer
+                        solve( !KU( pk(~sv) ) @ #vk.29 )
+                          case Setup
+                          solve( !KU( 'g'^~y ) @ #vk.24 )
+                            case RResponse
+                            solve( !KU( ek(~d) ) @ #vk.26 )
+                              case RResponse
+                              SOLVED // trace found
+                            qed
+                          qed
+                        qed
+                      qed
+                    qed
+                  qed
+                qed
+              qed
+            qed
+          qed
+        qed
+      qed
+    qed
+  qed
+qed
+
+lemma vehicle_agreement:
+  all-traces
+  "∀ t k #i.
+    (VAccept( t, k ) @ #i) ⇒ (∃ #j. (RSign( t ) @ #j) ∧ (#j < #i))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ t k #i. (VAccept( t, k ) @ #i) ∧ ∀ #j. (RSign( t ) @ #j) ⇒ ¬(#j < #i)"
+*/
+simplify
+solve( V3( sid, t, k ) ▶₀ #i )
+  case VFinished
+  solve( !KU( sign(<'RSU', ~nv, 'g'^~x, pk(~sv), sid, nr, xr, e, pk(~sr), 
+                    'suite', ct(~r, e)>,
+                   ~sr)
+         ) @ #vk.6 )
+    case RSignature
+    by contradiction /* from formulas */
+  next
+    case c_sign
+    by solve( !KU( ~sr ) @ #vk.25 )
+  qed
+qed
+
+lemma rsu_agreement:
+  all-traces
+  "∀ t k #i.
+    (RAccept( t, k ) @ #i) ⇒ (∃ #j. (VSign( t ) @ #j) ∧ (#j < #i))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ t k #i. (RAccept( t, k ) @ #i) ∧ ∀ #j. (VSign( t ) @ #j) ⇒ ¬(#j < #i)"
+*/
+simplify
+solve( R2( sid, t, k ) ▶₀ #i )
+  case RSignature
+  solve( !KU( sign(<'Vehicle', nv, xv, pk(~sv), ~sid, ~nr, 'g'^~y, ek(~d), 
+                    pk(~sr), 'suite', ciphertext>,
+                   ~sv)
+         ) @ #vk.5 )
+    case VSignature
+    by contradiction /* from formulas */
+  next
+    case c_sign
+    by solve( !KU( ~sv ) @ #vk.20 )
+  qed
+qed
+
+lemma vehicle_acceptance_unique:
+  all-traces
+  "∀ t k k2 #i #j.
+    ((VAccept( t, k ) @ #i) ∧ (VAccept( t, k2 ) @ #j)) ⇒ (#i = #j)"
+/*
+guarded formula characterizing all counter-examples:
+"∃ t k k2 #i #j.
+  (VAccept( t, k ) @ #i) ∧ (VAccept( t, k2 ) @ #j) ∧ ¬(#i = #j)"
+*/
+simplify
+solve( (#i < #j)  ∥ (#j < #i) )
+  case case_1
+  solve( V3( sid, t, k ) ▶₀ #i )
+    case VFinished
+    solve( V3( sid.1,
+               <~nv, 'g'^~x, pk(~sv), sid, nr, xr, e, pk(~sr), 'suite', ct(~r, e)>, k2
+           ) ▶₀ #j )
+      case VFinished
+      by contradiction /* cyclic */
+    qed
+  qed
+next
+  case case_2
+  solve( V3( sid, t, k ) ▶₀ #i )
+    case VFinished
+    solve( V3( sid.1,
+               <~nv, 'g'^~x, pk(~sv), sid, nr, xr, e, pk(~sr), 'suite', ct(~r, e)>, k2
+           ) ▶₀ #j )
+      case VFinished
+      by contradiction /* cyclic */
+    qed
+  qed
+qed
+
+lemma rsu_acceptance_unique:
+  all-traces
+  "∀ t k k2 #i #j.
+    ((RAccept( t, k ) @ #i) ∧ (RAccept( t, k2 ) @ #j)) ⇒ (#i = #j)"
+/*
+guarded formula characterizing all counter-examples:
+"∃ t k k2 #i #j.
+  (RAccept( t, k ) @ #i) ∧ (RAccept( t, k2 ) @ #j) ∧ ¬(#i = #j)"
+*/
+simplify
+solve( (#i < #j)  ∥ (#j < #i) )
+  case case_1
+  solve( R2( sid, t, k ) ▶₀ #i )
+    case RSignature
+    solve( R2( sid.1,
+               <nv, xv, pk(~sv), ~sid, ~nr, 'g'^~y, ek(~d), pk(~sr), 'suite', ciphertext
+               >,
+               k2
+           ) ▶₀ #j )
+      case RSignature
+      by contradiction /* cyclic */
+    qed
+  qed
+next
+  case case_2
+  solve( R2( sid, t, k ) ▶₀ #i )
+    case RSignature
+    solve( R2( sid.1,
+               <nv, xv, pk(~sv), ~sid, ~nr, 'g'^~y, ek(~d), pk(~sr), 'suite', ciphertext
+               >,
+               k2
+           ) ▶₀ #j )
+      case RSignature
+      by contradiction /* cyclic */
+    qed
+  qed
+qed
+
+lemma application_key_secrecy:
+  all-traces "∀ k #i. (Secret( k ) @ #i) ⇒ (¬(∃ #j. K( k ) @ #j))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ k #i. (Secret( k ) @ #i) ∧ ∃ #j. (K( k ) @ #j)"
+*/
+simplify
+solve( Secret( k ) @ #i )
+  case RAccept
+  solve( R2( sid, t, k ) ▶₀ #i )
+    case RSignature
+    solve( !KU( kdf(kdf(zc, zp,
+                        h(<nv, xv, pk(~sv), ~sid, ~nr, 'g'^~y, ek(~d), pk(~sr), 'suite', 
+                           ciphertext>)),
+                    'APP',
+                    h(<nv, xv, pk(~sv), ~sid, ~nr, 'g'^~y, ek(~d), pk(~sr), 'suite', 
+                       ciphertext>))
+           ) @ #vk )
+      case c_kdf
+      solve( !KU( kdf(zc, zp,
+                      h(<nv, xv, pk(~sv), ~sid, ~nr, 'g'^~y, ek(~d), pk(~sr), 'suite', 
+                         ciphertext>))
+             ) @ #vk.15 )
+        case c_kdf
+        solve( !KU( h(<nv, xv, pk(~sv), ~sid, ~nr, 'g'^~y, ek(~d), pk(~sr), 
+                       'suite', ciphertext>)
+               ) @ #vk.17 )
+          case c_h
+          solve( !KU( sign(<'Vehicle', nv, xv, pk(~sv), ~sid, ~nr, 'g'^~y, ek(~d), 
+                            pk(~sr), 'suite', ciphertext>,
+                           ~sv)
+                 ) @ #vk.9 )
+            case VSignature
+            solve( !KU( ~zp ) @ #vk.28 )
+              case VCiphertext
+              by solve( !KU( ~d ) @ #vk.39 )
+            qed
+          next
+            case c_sign
+            by solve( !KU( ~sv ) @ #vk.34 )
+          qed
+        qed
+      qed
+    qed
+  qed
+next
+  case VAccept
+  solve( V3( sid, t, k ) ▶₀ #i )
+    case VFinished
+    solve( !KU( kdf(kdf(zc, ~r,
+                        h(<~nv, 'g'^~x, pk(~sv), sid, nr, xr, e, pk(~sr), 'suite', ct(~r, e)>)),
+                    'APP',
+                    h(<~nv, 'g'^~x, pk(~sv), sid, nr, xr, e, pk(~sr), 'suite', ct(~r, e)>))
+           ) @ #vk )
+      case c_kdf
+      solve( !KU( kdf(zc, ~r,
+                      h(<~nv, 'g'^~x, pk(~sv), sid, nr, xr, e, pk(~sr), 'suite', ct(~r, e)>))
+             ) @ #vk.18 )
+        case c_kdf
+        solve( !KU( ~r ) @ #vk.22 )
+          case VCiphertext
+          solve( !KU( h(<~nv, 'g'^~x, pk(~sv), sid, nr, xr, ek(d), pk(~sr), 
+                         'suite', ct(~r, ek(d))>)
+                 ) @ #vk.21 )
+            case c_h
+            solve( !KU( sign(<'RSU', ~nv, 'g'^~x, pk(~sv), sid, nr, xr, ek(d), 
+                              pk(~sr), 'suite', ct(~r, ek(d))>,
+                             ~sr)
+                   ) @ #vk.12 )
+              case RSignature
+              by solve( !KU( ~d ) @ #vk.36 )
+            next
+              case c_sign
+              by solve( !KU( ~sr ) @ #vk.37 )
+            qed
+          qed
+        qed
+      qed
+    qed
+  qed
+qed
+
+/* All wellformedness checks were successful. */
+
+/*
+Generated from:
+Tamarin version 1.12.0
+Maude version 3.5.1
+Git revision: 82780bbaf3328a45f624ddb41e51bf75425f851c (with uncommited changes), branch: master
+Compiled at: 2026-03-07 14:22:39.174278293 UTC
+*/
+
+end
+
+==============================================================================
+summary of summaries:
+
+analyzed: iov_security_queries/handshake.spthy
+
+  processing time: 9.54s
+  
+  executable (exists-trace): verified (17 steps)
+  vehicle_agreement (all-traces): verified (5 steps)
+  rsu_agreement (all-traces): verified (5 steps)
+  vehicle_acceptance_unique (all-traces): verified (8 steps)
+  rsu_acceptance_unique (all-traces): verified (8 steps)
+  application_key_secrecy (all-traces): verified (18 steps)
+
+==============================================================================

@@ -1,0 +1,61 @@
+(* Security-only query selection. Reachability is retained in supplementary/handshake.pv. Protocol process and assumptions unchanged. *)
+(* Scoped symbolic model: honest provisioned keys; no compromise, revocation,
+   traffic, renewal or audit. Perfect signatures/KEM/KDF/MAC; abstract DH. *)
+free c: channel.
+type skey.
+type pkey.
+fun pk(skey): pkey.
+fun sign(bitstring,skey): bitstring.
+reduc forall m:bitstring,s:skey; check(sign(m,s),pk(s))=m.
+fun g(bitstring):bitstring.
+fun dh(bitstring,bitstring):bitstring.
+equation forall a:bitstring,b:bitstring; dh(a,g(b))=dh(b,g(a)).
+fun ek(bitstring):bitstring.
+fun ct(bitstring,bitstring):bitstring.
+reduc forall r:bitstring,d:bitstring; dec(ct(r,ek(d)),d)=r.
+fun h(bitstring):bitstring.
+fun kdf(bitstring,bitstring,bitstring):bitstring.
+fun mac(bitstring,bitstring):bitstring.
+free suite, vrole, rrole, vf, rf, app, vc, rc:bitstring.
+event VSign(bitstring).
+event RSign(bitstring).
+event VAccept(bitstring,bitstring).
+event RAccept(bitstring,bitstring).
+event Secret(bitstring).
+query t:bitstring,k:bitstring; inj-event(VAccept(t,k)) ==> inj-event(RSign(t)).
+query t:bitstring,k:bitstring; inj-event(RAccept(t,k)) ==> inj-event(VSign(t)).
+query k:bitstring; event(Secret(k)) && attacker(k) ==> false.
+
+let vehicle(sv:skey,pv:pkey,pr:pkey)=
+ new nv:bitstring; new x:bitstring;
+ out(c,(nv,g(x),pv,suite));
+ in(c,(=nv,sid:bitstring,nr:bitstring,xr:bitstring,e:bitstring,=pr,=suite));
+ new r:bitstring;
+ let ciphertext=ct(r,e) in
+ let t=(nv,g(x),pv,sid,nr,xr,e,pr,suite,ciphertext) in
+ out(c,(sid,ciphertext));
+ event VSign(t); out(c,(sid,sign((vrole,t),sv)));
+ in(c,(=sid,sr:bitstring));
+ let (=rrole,=t)=check(sr,pr) in
+ let k=kdf(dh(x,xr),r,h(t)) in
+ out(c,(sid,mac(kdf(k,vc,h(t)),(vf,h(t)))));
+ in(c,(=sid,=mac(kdf(k,rc,h(t)),(rf,h(t)))));
+ event VAccept(t,k); event Secret(kdf(k,app,h(t))).
+let rsu(sr:skey,pv:pkey,pr:pkey)=
+ in(c,(nv:bitstring,xv:bitstring,=pv,=suite));
+ new sid:bitstring; new nr:bitstring; new y:bitstring; new d:bitstring;
+ out(c,(nv,sid,nr,g(y),ek(d),pr,suite));
+ in(c,(=sid,ciphertext:bitstring));
+ let z=dec(ciphertext,d) in
+ let t=(nv,xv,pv,sid,nr,g(y),ek(d),pr,suite,ciphertext) in
+ in(c,(=sid,sv:bitstring));
+ let (=vrole,=t)=check(sv,pv) in
+ event RSign(t); out(c,(sid,sign((rrole,t),sr)));
+ let k=kdf(dh(y,xv),z,h(t)) in
+ in(c,(=sid,=mac(kdf(k,vc,h(t)),(vf,h(t)))));
+ out(c,(sid,mac(kdf(k,rc,h(t)),(rf,h(t)))));
+ event RAccept(t,k); event Secret(kdf(k,app,h(t))).
+process
+ new sv:skey; new sr:skey;
+ out(c,(pk(sv),pk(sr)));
+ ((!vehicle(sv,pk(sv),pk(sr))) | (!rsu(sr,pk(sv),pk(sr))))

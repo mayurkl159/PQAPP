@@ -1,0 +1,5 @@
+pqcrypto>=0.3.4
+cryptography>=42.0.0
+numpy>=1.26
+pandas>=2.0
+matplotlib>=3.8

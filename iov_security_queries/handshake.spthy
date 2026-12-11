@@ -1,0 +1,60 @@
+theory IoV_Handshake_Scoped
+begin
+builtins: diffie-hellman, signing, hashing
+functions: ek/1, ct/2, dec/2, kdf/3, mac/2
+equations: dec(ct(r,ek(d)),d)=r
+restriction Equality:
+ "All x y #i. Eq(x,y)@i ==> x=y"
+rule Setup:
+ [Fr(~sv),Fr(~sr)] --[Setup()]->
+ [!Keys(~sv,~sr),Out(<pk(~sv),pk(~sr)>)]
+restriction SingleSetup: "All #i #j. Setup()@i & Setup()@j ==> #i=#j"
+rule VOffer:
+ [!Keys(sv,sr),Fr(~nv),Fr(~x)] -->
+ [V0(sv,sr,~nv,~x),Out(<~nv,'g'^~x,pk(sv),'suite'>)]
+rule RResponse:
+ [!Keys(sv,sr),In(<nv,xv,pk(sv),'suite'>),Fr(~sid),Fr(~nr),Fr(~y),Fr(~d)] -->
+ [R0(sv,sr,nv,xv,~sid,~nr,~y,~d),Out(<nv,~sid,~nr,'g'^~y,ek(~d),pk(sr),'suite'>)]
+rule VCiphertext:
+ let ciphertext=ct(~r,e)
+     t=<nv,'g'^x,pk(sv),sid,nr,xr,e,pk(sr),'suite',ciphertext>
+ in
+ [V0(sv,sr,nv,x),In(<nv,sid,nr,xr,e,pk(sr),'suite'>),Fr(~r)] -->
+ [V1(sv,sr,sid,t,xr^x,~r),Out(<sid,ciphertext>)]
+rule VSignature:
+ [V1(sv,sr,sid,t,zc,zp)] --[VSign(t)]->
+ [V2(sr,sid,t,zc,zp),Out(<sid,sign(<'Vehicle',t>,sv)>)]
+rule RCiphertext:
+ let t=<nv,xv,pk(sv),sid,nr,'g'^y,ek(d),pk(sr),'suite',ciphertext>
+ in
+ [R0(sv,sr,nv,xv,sid,nr,y,d),In(<sid,ciphertext>)] -->
+ [R1(sv,sr,sid,t,xv^y,dec(ciphertext,d))]
+rule RSignature:
+ [R1(sv,sr,sid,t,zc,zp),In(<sid,sig>)]
+ --[Eq(verify(sig,<'Vehicle',t>,pk(sv)),true),RSign(t)]->
+ [R2(sid,t,kdf(zc,zp,h(t))),Out(<sid,sign(<'RSU',t>,sr)>)]
+rule VFinished:
+ let k=kdf(zc,zp,h(t)) in
+ [V2(sr,sid,t,zc,zp),In(<sid,sig>)]
+ --[Eq(verify(sig,<'RSU',t>,pk(sr)),true)]->
+ [V3(sid,t,k),Out(<sid,mac(kdf(k,'V2R-CONF',h(t)),<'V-FIN',h(t)>)>)]
+rule RAccept:
+ [R2(sid,t,k),In(<sid,mac(kdf(k,'V2R-CONF',h(t)),<'V-FIN',h(t)>)>)]
+ --[RAccept(t,k),Secret(kdf(k,'APP',h(t)))]->
+ [Out(<sid,mac(kdf(k,'R2V-CONF',h(t)),<'R-FIN',h(t)>)>)]
+rule VAccept:
+ [V3(sid,t,k),In(<sid,mac(kdf(k,'R2V-CONF',h(t)),<'R-FIN',h(t)>)>)]
+ --[VAccept(t,k),Secret(kdf(k,'APP',h(t)))]-> []
+lemma executable: exists-trace
+ "Ex t k #i #j. VAccept(t,k)@i & RAccept(t,k)@j"
+lemma vehicle_agreement:
+ "All t k #i. VAccept(t,k)@i ==> (Ex #j. RSign(t)@j & #j < #i)"
+lemma rsu_agreement:
+ "All t k #i. RAccept(t,k)@i ==> (Ex #j. VSign(t)@j & #j < #i)"
+lemma vehicle_acceptance_unique:
+ "All t k k2 #i #j. VAccept(t,k)@i & VAccept(t,k2)@j ==> #i=#j"
+lemma rsu_acceptance_unique:
+ "All t k k2 #i #j. RAccept(t,k)@i & RAccept(t,k2)@j ==> #i=#j"
+lemma application_key_secrecy:
+ "All k #i. Secret(k)@i ==> not (Ex #j. K(k)@j)"
+end
